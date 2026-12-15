@@ -1,8 +1,6 @@
 name: Build TITAN Android
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -27,9 +25,18 @@ jobs:
         working-directory: source
         run: gradle assembleDebug bundleRelease
 
+      - name: Sign app bundle
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_PASSWORD"
+          test -n "$KEYSTORE_BASE64"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/titan.p12"
+          jarsigner -keystore "$RUNNER_TEMP/titan.p12" -storetype PKCS12 -storepass:env KEYSTORE_PASSWORD source/app/build/outputs/bundle/release/app-release.aab titan
+          jarsigner -verify source/app/build/outputs/bundle/release/app-release.aab
+
       - uses: actions/upload-artifact@v4
         with:
-          name: TITAN-Android
-          path: |
-            source/app/build/outputs/apk/debug/*.apk
-            source/app/build/outputs/bundle/release/*.aab
+          name: TITAN-Signed
+          path: source/app/build/outputs/bundle/release/*.aab
